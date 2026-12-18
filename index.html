@@ -1,0 +1,218 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Griss, te amo</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#020005}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.message{
+position:absolute;bottom:5%;width:100%;text-align:center;
+color:#ff8abb;letter-spacing:5px;font:20px Georgia;
+text-shadow:0 0 12px #ff1685,0 0 30px #ff1685;
+pointer-events:none
+}
+.caption{
+position:absolute;top:25px;width:100%;text-align:center;
+color:#e88aaa;font:11px Georgia;letter-spacing:5px;
+pointer-events:none
+}
+</style>
+</head>
+<body>
+<div class="caption">GRISS</div>
+<canvas id="scene"></canvas>
+<div class="message">GRISS TE AMO 3 MILLONES ♥</div>
+
+<script>
+(()=>{
+const canvas=document.getElementById("scene");
+const ctx=canvas.getContext("2d");
+let W,H,D,angle=0,drag=false,lastX=0;
+let particles=[];
+let words=[];
+let startTime=null;
+
+function resize(){
+D=Math.min(window.devicePixelRatio||1,2);
+W=innerWidth;H=innerHeight;
+canvas.width=W*D;canvas.height=H*D;
+ctx.setTransform(D,0,0,D,0,0);
+create();
+}
+function rand(a,b){return a+Math.random()*(b-a)}
+
+function create(){
+particles=[];words=[];
+
+// Pétalos construidos con puntos 3D
+for(let layer=0;layer<5;layer++){
+let count=18+layer*5;
+for(let i=0;i<count;i++){
+let a=i/count*Math.PI*2+layer*.3;
+let radius=30+layer*19;
+for(let j=0;j<65;j++){
+let t=Math.random();
+let spread=(Math.random()-.5)*.75;
+let r=radius+t*65;
+let x=Math.cos(a+spread)*r;
+let y=Math.sin(a+spread)*r*.76;
+let z=layer*9+Math.sin(t*Math.PI)*20+rand(-5,5);
+particles.push({
+x,y,z,size:rand(.6,1.5),h:rand(325,350),
+birth:.36+layer*.07+t*.10+rand(0,.03)
+});
+}
+}
+}
+
+// Centro de la rosa
+for(let i=0;i<500;i++){
+let a=rand(0,Math.PI*2),r=Math.sqrt(Math.random())*35;
+particles.push({
+x:Math.cos(a)*r,y:Math.sin(a)*r,
+z:rand(20,55),size:rand(1,2),h:rand(330,355)
+,birth:.72+rand(0,.12)
+});
+}
+
+// Tallo y hojas
+for(let i=0;i<550;i++){
+let t=Math.random();
+particles.push({
+x:Math.sin(t*3)*5+rand(-2,2),
+y:100+t*230,
+z:rand(-5,5),
+size:rand(1,2),h:rand(120,150),
+green:true,birth:.02+(1-t)*.20
+});
+}
+for(let side of [-1,1]){
+for(let i=0;i<180;i++){
+let t=Math.random();
+particles.push({
+x:side*(10+t*85),
+y:170+t*45+Math.sin(t*Math.PI)*15,
+z:rand(-8,8),
+size:rand(1,2),h:rand(110,145),
+green:true,birth:.18+t*.18
+});
+}
+}
+
+// Palabras distribuidas sobre la flor
+for(let i=0;i<240;i++){
+let a=rand(0,Math.PI*2),r=rand(30,145);
+words.push({
+x:Math.cos(a)*r,
+y:Math.sin(a)*r*.75,
+z:rand(0,65),
+size:rand(8,12),
+opacity:rand(.35,.9)
+,
+birth:.86+rand(0,.12)
+});
+}
+}
+
+function project(p,rot){
+let x=p.x*Math.cos(rot)-p.z*Math.sin(rot);
+let z=p.x*Math.sin(rot)+p.z*Math.cos(rot);
+let y=p.y;
+let scale=600/(600+z);
+return {
+x:W/2+x*scale*(Math.min(W,H)/600),
+y:H/2-65+y*scale*(Math.min(W,H)/600),
+s:scale
+};
+}
+
+function draw(time){
+ctx.clearRect(0,0,W,H);
+
+if(startTime===null)startTime=time;
+let sequence=Math.min((time-startTime)/8000,1);
+let reveal=v=>{
+let t=Math.max(0,Math.min(1,(sequence-v)/.08));
+return t*t*(3-2*t);
+};
+let rot=angle+time*.00018;
+let unit=Math.min(W,H)/600;
+
+// estrellas
+for(let i=0;i<90;i++){
+let x=(i*173.7)%W;
+let y=(i*97.3)%H;
+ctx.fillStyle="rgba(255,180,215,.35)";
+ctx.fillRect(x,y,1,1);
+}
+
+// ordenar puntos por profundidad
+let sorted=particles.map(p=>({p,q:project(p,rot)}))
+.sort((a,b)=>a.q.s-b.q.s);
+
+for(let item of sorted){
+let {p,q}=item;
+let visible=reveal(p.birth===undefined?.72:p.birth);
+if(visible<=0)continue;
+let growth=.15+.85*visible;
+ctx.beginPath();
+ctx.arc(q.x,q.y,Math.max(.5,p.size*q.s*unit*growth),0,Math.PI*2);
+ctx.fillStyle=p.green?
+`hsla(${p.h},85%,48%,${.8*visible})`:
+`hsla(${p.h},95%,${55+q.s*15}%,${.85*visible})`;
+ctx.shadowBlur=p.green?5:9;
+ctx.shadowColor=p.green?"#00ff77":"#ff268c";
+ctx.fill();
+}
+
+// palabras
+ctx.shadowBlur=8;
+ctx.shadowColor="#ff258d";
+ctx.textAlign="center";
+ctx.textBaseline="middle";
+
+for(let p of words){
+let visible=reveal(p.birth===undefined?.86:p.birth);
+if(visible<=0)continue;
+let q=project(p,rot);
+ctx.font=`bold ${p.size*q.s*unit}px Georgia`;
+ctx.fillStyle=`rgba(255,175,210,${p.opacity*visible})`;
+ctx.fillText("GRISS, TE AMO",q.x,q.y);
+}
+
+// corazón central
+if(sequence>=.84){
+let heartReveal=reveal(.84);
+let center=project({x:0,y:0,z:70},rot);
+ctx.font=`bold ${15*unit}px Georgia`;
+ctx.fillStyle=`rgba(255,240,247,${heartReveal})`;
+ctx.fillText("♥",center.x,center.y);
+}
+
+ctx.shadowBlur=0;
+requestAnimationFrame(draw);
+}
+
+canvas.addEventListener("pointerdown",e=>{
+drag=true;lastX=e.clientX;
+canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener("pointermove",e=>{
+if(!drag)return;
+angle+=(e.clientX-lastX)*.008;
+lastX=e.clientX;
+});
+canvas.addEventListener("pointerup",()=>drag=false);
+canvas.addEventListener("pointercancel",()=>drag=false);
+
+window.addEventListener("resize",resize);
+resize();
+requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
